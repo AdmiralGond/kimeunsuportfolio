@@ -63,6 +63,22 @@ def manifest():
         page['page']: [id for id, _ in page_strings[file] if id.endswith('_keyword')]
         for page, file in zip(pages, string_files)
     }
+    videos = []
+    video_slots = {}
+    for row in records(RULES / 'keyword_videos.csv'):
+        name, key = row['page'], row['keyword_id']
+        pair = (name, key)
+        ids = [row['left_video_id'], row['right_video_id']]
+        if name == 'profile' or name not in ordered_keywords or key not in ordered_keywords[name]:
+            raise ValueError(f'영상에 연결할 키워드 ID 오류: {name}/{key}')
+        if pair in video_keys:
+            raise ValueError(f'영상 키워드 중복 연결: {name}/{key}')
+        if not any(ids) or any(video_id and not re.fullmatch(r'[a-zA-Z0-9_-]{11}', video_id) for video_id in ids):
+            raise ValueError(f'YouTube 영상 ID가 잘못되었습니다: {name}/{key}')
+        video_keys.add(pair)
+        video_slots[pair] = ids
+        videos.append({'page': name, 'keyword_id': key, 'ids': ids})
+
     for row in records(RULES / 'keyword_media.csv'):
         name, key = row['page'], row['keyword_id']
         paths = [path for path in (row['left_image'], row['right_image']) if path]
@@ -78,15 +94,20 @@ def manifest():
             media_keys.add((name, key))
             # Preserve left/right slot positions, including empty fields.
             caption_ids = [row['left_caption_id'], row['right_caption_id']]
-            for side, caption_id in zip(('left', 'right'), caption_ids):
+            for index, (side, caption_id) in enumerate(zip(('left', 'right'), caption_ids)):
                 path = row[f'{side}_image']
+                video = video_slots.get((name, key), ['', ''])[index]
+                if path and video:
+                    raise ValueError(f'동일 슬롯에 이미지와 영상 중복 연결: {name}/{key}/{side}')
                 expected = key.replace('_keyword', f'_{side}_caption')
-                if not path:
+                if not path and not video:
                     if caption_id:
-                        raise ValueError(f'빈 이미지 슬롯에 캡션 연결: {name}/{key}/{side}')
+                        raise ValueError(f'빈 미디어 슬롯에 캡션 연결: {name}/{key}/{side}')
+                    continue
+                if video and not caption_id:
                     continue
                 if caption_id != expected or caption_id not in indexed[name]:
-                    raise ValueError(f'이미지 캡션 연결 오류: {name}/{key}/{side}')
+                    raise ValueError(f'미디어 캡션 연결 오류: {name}/{key}/{side}')
                 text = indexed[name][caption_id]
                 if text and not text.startswith('※ '):
                     raise ValueError(f'캡션 접두사 오류: {name}/{caption_id}')
@@ -116,19 +137,6 @@ def manifest():
     if actual_caption_keys != caption_keys:
         raise ValueError(f'미연결 캡션 ID: {sorted(actual_caption_keys ^ caption_keys)}')
 
-    videos = []
-    for row in records(RULES / 'keyword_videos.csv'):
-        name, key = row['page'], row['keyword_id']
-        pair = (name, key)
-        ids = [row['left_video_id'], row['right_video_id']]
-        if name == 'profile' or name not in ordered_keywords or key not in ordered_keywords[name]:
-            raise ValueError(f'영상에 연결할 키워드 ID 오류: {name}/{key}')
-        if pair in video_keys or pair in media_keys:
-            raise ValueError(f'영상과 이미지의 중복 연결: {name}/{key}')
-        if any(not re.fullmatch(r'[a-zA-Z0-9_-]{11}', video_id) for video_id in ids):
-            raise ValueError(f'YouTube 영상 ID가 잘못되었습니다: {name}/{key}')
-        video_keys.add(pair)
-        videos.append({'page': name, 'keyword_id': key, 'ids': ids})
     expected_keys = {(name, key) for name, ids in ordered_keywords.items() for key in ids}
     if media_keys | video_keys != expected_keys:
         raise ValueError(f'미연결 키워드 ID: {sorted(expected_keys - (media_keys | video_keys))}')

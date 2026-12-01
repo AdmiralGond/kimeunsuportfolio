@@ -91,11 +91,23 @@
             const keywords = [...indexed[entry.page]].filter(([id]) => id.endsWith('_keyword')).map(([id]) => id);
             if (!keywords.includes(entry.keyword_id)) throw Error(`이미지 또는 영상의 키워드 연결 오류: ${entry.page}/${entry.keyword_id}`);
         }
+        const videoSlots = new Map();
+        for (const entry of videos) {
+            const key = entry.page + '|' + entry.keyword_id;
+            if (videoSlots.has(key) || !entry.ids.some(Boolean) || entry.ids.some(id => id && !/^[a-zA-Z0-9_-]{11}$/.test(id))) {
+                throw Error(`영상 연결 오류: ${entry.page}/${entry.keyword_id}`);
+            }
+            videoSlots.set(key, entry.ids);
+        }
         for (const entry of media) {
+            const clips = videoSlots.get(entry.page + '|' + entry.keyword_id) || [];
             entry.paths.forEach((path, index) => {
                 const id = entry.captionIds[index];
+                const video = clips[index];
                 const expected = entry.keyword_id.replace('_keyword', (index === 0 ? '_left' : '_right') + '_caption');
-                if (path ? (id !== expected || !indexed[entry.page].has(id)) : id !== '') throw Error(`이미지 캡션 연결 오류: ${entry.page}/${entry.keyword_id}`);
+                if (path && video) throw Error(`동일 슬롯에 이미지와 영상 중복 연결: ${entry.page}/${entry.keyword_id}`);
+                const invalid = path || (video && id) ? id !== expected || !indexed[entry.page].has(id) : id !== '';
+                if (invalid) throw Error(`미디어 캡션 연결 오류: ${entry.page}/${entry.keyword_id}`);
             });
         }
         return {
@@ -323,9 +335,12 @@
         const clips = videos.get(key) || [];
         const entry = media.get(key);
         const imgs = entry?.paths || [];
-        page.classList.toggle('media-active', clips.length > 0 || imgs.some(Boolean));
-        if (clips.length) {
-            clips.forEach((id, index) => {
+        page.classList.toggle('media-active', clips.some(Boolean) || imgs.some(Boolean));
+        for (let index = 0; index < 2; index++) {
+            const id = clips[index], path = imgs[index];
+            const captionId = entry?.captionIds[index];
+            const caption = captionId ? getText(name, captionId) : '';
+            if (id) {
                 const box = document.createElement('div');
                 const frame = document.createElement('iframe');
                 box.className = 'media-slot video-slot';
@@ -337,12 +352,14 @@
                 frame.allowFullscreen = true;
                 frame.referrerPolicy = 'strict-origin-when-cross-origin';
                 box.appendChild(frame);
+                if (caption) {
+                    box.classList.add('has-caption');
+                    appendMediaCaption(box, caption);
+                }
                 slots.appendChild(box);
-            });
-            return;
-        }
-        imgs.slice(0, 2).forEach((path, index) => {
-            if (!path) return;
+                continue;
+            }
+            if (!path) continue;
             const box = document.createElement('figure'), img = document.createElement('img');
             box.className = 'media-slot';
             box.style.gridColumn = String(index + 1);
@@ -356,16 +373,16 @@
             }, { once: true });
             makeImageZoomable(img);
             box.appendChild(img);
-            const caption = getText(name, entry.captionIds[index]);
-            if (caption) {
-                const label = document.createElement('figcaption');
-                label.className = 'media-caption';
-                label.textContent = caption;
-                box.appendChild(label);
-            }
+            if (caption) appendMediaCaption(box, caption);
             slots.appendChild(box);
             img.src = imageSource(path);
-        });
+        }
+    }
+    function appendMediaCaption(box, caption) {
+        const label = document.createElement(box.tagName === 'FIGURE' ? 'figcaption' : 'div');
+        label.className = 'media-caption';
+        label.textContent = caption;
+        box.appendChild(label);
     }
     function makeImageZoomable(image) {
         image.tabIndex = 0;

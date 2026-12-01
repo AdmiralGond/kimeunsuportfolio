@@ -1,6 +1,6 @@
 ﻿page,keyword_id,left_image,right_image,left_caption_id,right_caption_id
 intro,2001_keyword,,resource/images/intro/Image_A2_02.png,,2001_right_caption
-intro,2002_keyword,resource/images/intro/Image_A2_03.png,resource/images/intro/Image_A2_04.png,2002_left_caption,2002_right_caption
+intro,2002_keyword,,resource/images/intro/Image_A2_04.png,2002_left_caption,2002_right_caption
 intro,2003_keyword,resource/images/intro/Image_A2_05.png,resource/images/intro/Image_A2_06.png,2003_left_caption,2003_right_caption
 intro,2004_keyword,resource/images/intro/Image_A2_07.png,resource/images/intro/Image_A2_08.png,2004_left_caption,2004_right_caption
 develop,3002_keyword,resource/images/develop/Image_B1_03.png,resource/images/develop/Image_B1_04.png,3002_left_caption,3002_right_caption
