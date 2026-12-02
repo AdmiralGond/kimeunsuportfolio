@@ -1,0 +1,25 @@
+name: Publish v1.0.7
+on:
+  push:
+    branches: [publish-v1-0-7-final]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Publish release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create v1.0.7 --repo "$GITHUB_REPOSITORY" --target 33998e368b0444e6fec14383e2363209ea4fe9fc --title "Portfolio Site v1.0.7" --latest --notes "$(cat <<'NOTES'
+          - 포트폴리오 본문 및 표의 오탈자 수정
+          - A2 소개 및 B1 프로젝트 본문의 중복 표현과 문장 수정
+          NOTES
+          )"
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/publish-v1-0-7" --jq .object.sha)" = "4e7b4521c423b1b5ab3e187be9aedd116eae204d" ]; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/publish-v1-0-7"
+          fi
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/publish-v1-0-7-final"
