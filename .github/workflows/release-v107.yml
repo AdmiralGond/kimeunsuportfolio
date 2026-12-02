@@ -1,0 +1,20 @@
+name: Publish Portfolio Site v1.0.7
+on: push
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.ref == 'refs/heads/release-v1-0-7-retry'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Publish release
+        run: |
+          set -euo pipefail
+          if ! gh release view v1.0.7 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create v1.0.7 --repo "$GITHUB_REPOSITORY" --target 33998e368b0444e6fec14383e2363209ea4fe9fc --title "Portfolio Site v1.0.7" --latest --notes $'- 포트폴리오 본문 및 표의 오탈자 수정\n- A2 소개 및 B1 프로젝트 본문의 중복 표현과 문장 수정'
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v1.0.7" --jq .object.sha)" = "33998e368b0444e6fec14383e2363209ea4fe9fc"
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/publish-v1-0-7" || true
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release-v1-0-7-retry"
